@@ -1,0 +1,332 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Password Security Analyzer // Cyber Terminal</title>
+  <style>
+    :root {
+      --bg: #050806;
+      --bg-panel: rgba(8, 16, 12, 0.92);
+      --border-dim: rgba(0, 255, 102, 0.28);
+      --text: #c8ffe0;
+      --text-dim: #6ab58a;
+      --neon: #00ff66;
+      --cyan: #00e5ff;
+      --amber: #ffb800;
+      --red: #ff3b5c;
+      --mono: "Fira Code", "Cascadia Code", "Courier New", monospace;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { background: var(--bg); color: var(--text); font-family: var(--mono); min-height: 100vh; overflow-x: hidden; line-height: 1.5; }
+    #matrix-bg { position: fixed; inset: 0; z-index: 0; opacity: 0.22; pointer-events: none; }
+    .scanlines { position: fixed; inset: 0; z-index: 1; pointer-events: none; background: repeating-linear-gradient(to bottom, transparent 0px, transparent 2px, rgba(0,255,102,.03) 3px, rgba(0,0,0,.14) 4px); }
+    .app { position: relative; z-index: 2; max-width: 1120px; margin: 0 auto; padding: 20px 16px 48px; }
+    header { border: 1px solid var(--border-dim); background: var(--bg-panel); padding: 16px 20px; margin-bottom: 18px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+    .brand h1 { font-size: 1.2rem; color: var(--neon); text-shadow: 0 0 10px rgba(0,255,102,.5); }
+    .subtitle, .muted { color: var(--text-dim); font-size: 0.82rem; }
+    .status-badge { font-size: 0.75rem; color: var(--cyan); border: 1px solid rgba(0,229,255,.45); padding: 5px 10px; background: rgba(0,229,255,.08); }
+    nav { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 18px; }
+    .tab-btn { background: var(--bg-panel); color: var(--text-dim); border: 1px solid var(--border-dim); padding: 10px 14px; font-family: var(--mono); font-size: 0.82rem; cursor: pointer; }
+    .tab-btn.active { color: #031208; background: var(--neon); border-color: var(--neon); font-weight: bold; }
+    .tab-panel { display: none; }
+    .tab-panel.active { display: block; }
+    .card { background: var(--bg-panel); border: 1px solid var(--border-dim); padding: 20px; margin-bottom: 16px; }
+    .card h2 { font-size: 1.02rem; color: var(--neon); margin-bottom: 12px; border-bottom: 1px dashed var(--border-dim); padding-bottom: 8px; }
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 16px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 14px; }
+    .input-group { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; }
+    input { flex: 1; min-width: 200px; background: #020503; color: var(--neon); border: 1px solid var(--border-dim); padding: 10px 12px; font-family: var(--mono); }
+    .btn { background: transparent; color: var(--neon); border: 1px solid var(--neon); padding: 10px 14px; font-family: var(--mono); font-size: 0.82rem; cursor: pointer; }
+    .btn:hover { background: var(--neon); color: #031208; }
+    .btn-cyan { color: var(--cyan); border-color: var(--cyan); }
+    .btn-danger { color: var(--red); border-color: var(--red); }
+    .meter-wrap { background: #020503; border: 1px solid var(--border-dim); height: 18px; margin: 10px 0 8px; overflow: hidden; }
+    .meter-bar { height: 100%; width: 0%; transition: width .2s, background-color .2s; background: var(--red); }
+    ul.clean-list { list-style: none; display: flex; flex-direction: column; gap: 8px; font-size: 0.85rem; }
+    ul.clean-list li { padding: 7px 10px; background: rgba(0,0,0,.35); border-left: 3px solid var(--border-dim); }
+    li.pass { border-left-color: var(--neon) !important; color: var(--neon); }
+    li.fail { border-left-color: var(--red) !important; color: #ff8ea1; }
+    li.warn { border-left-color: var(--amber) !important; color: #ffd970; }
+    .stat-box { background: rgba(0,0,0,.45); border: 1px solid var(--border-dim); padding: 16px; text-align: center; }
+    .stat-num { font-size: 1.8rem; color: var(--neon); font-weight: bold; }
+    .setting-row { display: flex; align-items: center; justify-content: space-between; padding: 10px 0; border-bottom: 1px dashed rgba(0,255,102,.16); }
+    .setting-row input[type="number"] { max-width: 90px; min-width: 70px; flex: none; }
+    .notice { font-size: 0.78rem; color: var(--amber); border: 1px dashed rgba(255,184,0,.5); background: rgba(255,184,0,.06); padding: 10px 12px; margin-top: 12px; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.82rem; }
+    th, td { border: 1px solid var(--border-dim); padding: 8px; text-align: left; }
+  </style>
+</head>
+<body>
+  <canvas id="matrix-bg"></canvas>
+  <div class="scanlines"></div>
+  <div class="app">
+    <header>
+      <div class="brand">
+        <h1>&gt;_ PASSWORD_SECURITY_ANALYZER v1.0</h1>
+        <div class="subtitle">Qamar: 129, Anas: 007 // Node + Express + MongoDB</div>
+      </div>
+      <div class="status-badge">[LOCAL-ONLY ANALYSIS :: ZERO STORAGE]</div>
+    </header>
+
+    <nav>
+      <button class="tab-btn active" data-tab="home">01_HOME</button>
+      <button class="tab-btn" data-tab="checker">02_CHECKER</button>
+      <button class="tab-btn" data-tab="policy">03_POLICY</button>
+      <button class="tab-btn" data-tab="user">04_USER</button>
+      <button class="tab-btn" data-tab="admin">05_ADMIN</button>
+      
+    </nav>
+
+    <section id="home" class="tab-panel active">
+      <div class="card">
+        <h2>// API &amp; PRIVACY CONTRACT</h2>
+        <table>
+          <thead><tr><th>Method</th><th>Endpoint</th><th>Purpose</th></tr></thead>
+          <tbody>
+            <tr><td>POST</td><td>/api/auth/register</td><td>Register account (bcrypt)</td></tr>
+            <tr><td>POST</td><td>/api/auth/login</td><td>Login &amp; get JWT</td></tr>
+            <tr><td>GET</td><td>/api/user/profile</td><td>Authenticated profile</td></tr>
+            <tr><td>GET</td><td>/api/policy</td><td>Fetch policy rules</td></tr>
+            <tr><td>GET</td><td>/api/admin/stats</td><td>Admin aggregate stats</td></tr>
+            <tr><td>PUT</td><td>/api/admin/policy</td><td>Admin update policy</td></tr>
+          </tbody>
+        </table>
+        <div class="notice">[RULE]: Analyzed passwords never leave the browser.</div>
+      </div>
+    </section>
+
+    <section id="checker" class="tab-panel">
+      <div class="card">
+        <h2>// LOCAL PASSWORD CHECKER</h2>
+        <div class="input-group">
+          <input type="password" id="pw-input" placeholder="Enter sample password..." autocomplete="off" />
+          <button class="btn btn-cyan" id="toggle-pw">SHOW</button>
+          <button class="btn btn-danger" id="clear-pw">CLEAR</button>
+        </div>
+        <div style="display:flex;justify-content:space-between;">
+          <span>Result: <strong id="strength-text">IDLE</strong></span>
+          <span id="strength-score" class="muted">0 / 100</span>
+        </div>
+        <div class="meter-wrap"><div id="strength-bar" class="meter-bar"></div></div>
+        <ul id="check-list" class="clean-list"></ul>
+      </div>
+    </section>
+
+    <section id="policy" class="tab-panel">
+      <div class="card">
+        <h2>// POLICY CHECKER</h2>
+        <div class="input-group">
+          <input type="password" id="policy-pw" placeholder="Test against active policy..." autocomplete="off" />
+          <button class="btn btn-danger" id="clear-policy-pw">CLEAR</button>
+        </div>
+        <div id="policy-overall" class="status-badge" style="display:inline-block;margin-bottom:10px;">PENDING</div>
+        <ul id="policy-results" class="clean-list"></ul>
+      </div>
+    </section>
+
+    <section id="user" class="tab-panel">
+      <div class="grid-2">
+        <div class="card">
+          <h2>// AUTHENTICATION</h2>
+          <div id="auth-box">
+            <input type="text" id="auth-name" placeholder="Name (for register)" style="width:100%;margin-bottom:8px;" />
+            <input type="email" id="auth-email" placeholder="Email" style="width:100%;margin-bottom:8px;" />
+            <input type="password" id="auth-pass" placeholder="Account password" style="width:100%;margin-bottom:10px;" />
+            <button class="btn" id="btn-login">LOGIN</button>
+            <button class="btn btn-cyan" id="btn-register">REGISTER</button>
+          </div>
+          <div id="profile-box" style="display:none;">
+            <p id="profile-info"></p>
+            <button class="btn btn-danger" id="btn-logout" style="margin-top:10px;">LOGOUT</button>
+          </div>
+          <p id="auth-msg" class="muted" style="margin-top:8px;"></p>
+        </div>
+        <div class="card">
+          <h2>// NON-SENSITIVE LOG</h2>
+          <ul id="activity-log" class="clean-list"><li>&gt; Ready</li></ul>
+        </div>
+      </div>
+    </section>
+
+    <section id="admin" class="tab-panel">
+      <div class="grid-3" style="margin-bottom:16px;">
+        <div class="stat-box"><div class="stat-num" id="stat-users">-</div><div class="muted">USERS</div></div>
+        <div class="stat-box"><div class="stat-num" id="stat-checks">-</div><div class="muted">CHECKS</div></div>
+        <div class="stat-box"><div class="stat-num" id="stat-policy">-</div><div class="muted">POLICY RUNS</div></div>
+      </div>
+      <div class="card">
+        <h2>// ADMIN POLICY SETTINGS</h2>
+        <div class="setting-row"><span>Min Length</span><input type="number" id="cfg-min" value="12" min="6" max="64" /></div>
+        <div class="setting-row"><span>Require Uppercase</span><input type="checkbox" id="cfg-upper" checked /></div>
+        <div class="setting-row"><span>Require Lowercase</span><input type="checkbox" id="cfg-lower" checked /></div>
+        <div class="setting-row"><span>Require Number</span><input type="checkbox" id="cfg-num" checked /></div>
+        <div class="setting-row"><span>Require Symbol</span><input type="checkbox" id="cfg-sym" checked /></div>
+        <button class="btn" id="save-policy" style="margin-top:12px;">SAVE TO BACKEND</button>
+        <span id="admin-msg" class="muted" style="margin-left:10px;"></span>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    const canvas = document.getElementById("matrix-bg");
+    const ctx = canvas.getContext("2d");
+    let drops = [];
+    function resize() { canvas.width = innerWidth; canvas.height = innerHeight; drops = Array(Math.floor(canvas.width / 18)).fill(1); }
+    addEventListener("resize", resize); resize();
+    setInterval(() => {
+      ctx.fillStyle = "rgba(5,8,6,.08)"; ctx.fillRect(0,0,canvas.width,canvas.height);
+      ctx.fillStyle = "#00ff66"; ctx.font = "14px monospace";
+      drops.forEach((y, i) => {
+        ctx.fillText(Math.random() > .5 ? "1" : "0", i * 18, y * 18);
+        drops[i] = (y * 18 > canvas.height && Math.random() > .975) ? 0 : y + 1;
+      });
+    }, 55);
+
+    document.querySelectorAll(".tab-btn").forEach(btn => btn.addEventListener("click", () => {
+      document.querySelectorAll(".tab-btn,.tab-panel").forEach(el => el.classList.remove("active"));
+      btn.classList.add("active");
+      document.getElementById(btn.dataset.tab).classList.add("active");
+      if (btn.dataset.tab === "admin") loadAdminStats();
+    }));
+
+    const authName = document.getElementById("auth-name");
+    const authEmail = document.getElementById("auth-email");
+    const authPass = document.getElementById("auth-pass");
+    const authBox = document.getElementById("auth-box");
+    const profileBox = document.getElementById("profile-box");
+    const profileInfo = document.getElementById("profile-info");
+    const adminMsg = document.getElementById("admin-msg");
+
+    let token = localStorage.getItem("psa_token") || "";
+    let policy = { minimumLength: 12, requireUppercase: true, requireLowercase: true, requireNumber: true, requireSymbol: true };
+    const common = ["password", "123456", "qwerty", "admin", "letmein", "welcome"];
+
+    function logMsg(m) {
+      const li = document.createElement("li");
+      li.textContent = `> [${new Date().toLocaleTimeString()}] ${m}`;
+      document.getElementById("activity-log").prepend(li);
+    }
+
+    async function sendEvent(eventType) {
+      try { await fetch("/api/policy/event", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ eventType }) }); } catch {}
+    }
+
+    async function fetchPolicy() {
+      try {
+        const res = await fetch("/api/policy");
+        const data = await res.json();
+        if (data.policy) {
+          policy = data.policy;
+          document.getElementById("cfg-min").value = policy.minimumLength;
+          document.getElementById("cfg-upper").checked = policy.requireUppercase;
+          document.getElementById("cfg-lower").checked = policy.requireLowercase;
+          document.getElementById("cfg-num").checked = policy.requireNumber;
+          document.getElementById("cfg-sym").checked = policy.requireSymbol;
+          runPolicyCheck();
+        }
+      } catch {}
+    }
+
+    const pwInput = document.getElementById("pw-input");
+    let countedCheck = false;
+    pwInput.addEventListener("input", () => {
+      const pw = pwInput.value;
+      if (!pw) { countedCheck = false; document.getElementById("strength-bar").style.width = "0%"; document.getElementById("strength-text").textContent = "IDLE"; document.getElementById("check-list").innerHTML = ""; return; }
+      if (!countedCheck) { countedCheck = true; sendEvent("CHECK_RUN"); logMsg("Local check run"); }
+      const checks = [
+        ["Length 12+", pw.length >= 12],
+        ["Uppercase", /[A-Z]/.test(pw)],
+        ["Lowercase", /[a-z]/.test(pw)],
+        ["Number", /[0-9]/.test(pw)],
+        ["Symbol", /[^A-Za-z0-9]/.test(pw)],
+        ["No common word", !common.some(w => pw.toLowerCase().includes(w))]
+      ];
+      const score = Math.round((checks.filter(c => c[1]).length / checks.length) * 100);
+      const bar = document.getElementById("strength-bar");
+      bar.style.width = score + "%";
+      bar.style.background = score >= 80 ? "var(--neon)" : score >= 50 ? "var(--amber)" : "var(--red)";
+      document.getElementById("strength-text").textContent = score >= 80 ? "STRONG" : score >= 50 ? "MEDIUM" : "WEAK";
+      document.getElementById("strength-score").textContent = `${score} / 100`;
+      document.getElementById("check-list").innerHTML = checks.map(([l, ok]) => `<li class="${ok ? "pass" : "fail"}">[${ok ? "PASS" : "FAIL"}] ${l}</li>`).join("");
+    });
+
+    document.getElementById("toggle-pw").onclick = () => { pwInput.type = pwInput.type === "password" ? "text" : "password"; };
+    document.getElementById("clear-pw").onclick = () => { pwInput.value = ""; pwInput.dispatchEvent(new Event("input")); };
+
+    const policyPw = document.getElementById("policy-pw");
+    let countedPolicy = false;
+    function runPolicyCheck() {
+      const pw = policyPw.value;
+      if (pw && !countedPolicy) { countedPolicy = true; sendEvent("POLICY_RUN"); }
+      if (!pw) countedPolicy = false;
+      const rules = [
+        [`Min length ${policy.minimumLength}`, pw.length >= policy.minimumLength],
+        policy.requireUppercase && ["Uppercase", /[A-Z]/.test(pw)],
+        policy.requireLowercase && ["Lowercase", /[a-z]/.test(pw)],
+        policy.requireNumber && ["Number", /[0-9]/.test(pw)],
+        policy.requireSymbol && ["Symbol", /[^A-Za-z0-9]/.test(pw)]
+      ].filter(Boolean);
+      document.getElementById("policy-results").innerHTML = rules.map(([l, ok]) => `<li class="${pw ? (ok ? "pass" : "fail") : ""}">[${pw ? (ok ? "PASS" : "FAIL") : "--"}] ${l}</li>`).join("");
+      document.getElementById("policy-overall").textContent = !pw ? "PENDING" : rules.every(r => r[1]) ? "COMPLIANT" : "NON-COMPLIANT";
+    }
+    policyPw.addEventListener("input", runPolicyCheck);
+    document.getElementById("clear-policy-pw").onclick = () => { policyPw.value = ""; runPolicyCheck(); };
+
+    async function authRequest(path, body) {
+      const res = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+      const data = await res.json();
+      document.getElementById("auth-msg").textContent = data.error || data.message || "OK";
+      if (data.token) {
+        token = data.token; localStorage.setItem("psa_token", token);
+        loadProfile(); logMsg("Authenticated via JWT");
+      }
+    }
+    document.getElementById("btn-login").onclick = () => authRequest("/api/auth/login", { email: authEmail.value, password: authPass.value });
+    document.getElementById("btn-register").onclick = () => authRequest("/api/auth/register", { name: authName.value, email: authEmail.value, password: authPass.value });
+    document.getElementById("btn-logout").onclick = () => { token = ""; localStorage.removeItem("psa_token"); authBox.style.display = "block"; profileBox.style.display = "none"; };
+
+    async function loadProfile() {
+      if (!token) return;
+      const res = await fetch("/api/user/profile", { headers: { Authorization: `Bearer ${token}` } });
+      if (!res.ok) return;
+      const { user } = await res.json();
+      authBox.style.display = "none"; profileBox.style.display = "block";
+      profileInfo.textContent = `${user.name} (${user.email}) — role: ${user.role}`;
+    }
+
+    async function loadAdminStats() {
+      if (!token) { adminMsg.textContent = "Login as admin first."; return; }
+      const res = await fetch("/api/admin/stats", { headers: { Authorization: `Bearer ${token}` } });
+      const data = await res.json();
+      if (!res.ok) { adminMsg.textContent = data.error || "Forbidden"; return; }
+      adminMsg.textContent = "";
+      document.getElementById("stat-users").textContent = data.totalUsers;
+      document.getElementById("stat-checks").textContent = data.checkRuns;
+      document.getElementById("stat-policy").textContent = data.policyRuns;
+    }
+
+    document.getElementById("save-policy").onclick = async () => {
+      const res = await fetch("/api/admin/policy", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+        body: JSON.stringify({
+          minimumLength: Number(document.getElementById("cfg-min").value),
+          requireUppercase: document.getElementById("cfg-upper").checked,
+          requireLowercase: document.getElementById("cfg-lower").checked,
+          requireNumber: document.getElementById("cfg-num").checked,
+          requireSymbol: document.getElementById("cfg-sym").checked
+        })
+      });
+      const data = await res.json();
+      adminMsg.textContent = data.error || "Saved!";
+      fetchPolicy();
+    };
+
+    addEventListener("beforeunload", () => { pwInput.value = ""; policyPw.value = ""; });
+    document.addEventListener("visibilitychange", () => { if (document.hidden) { pwInput.value = ""; policyPw.value = ""; } });
+
+    fetchPolicy(); loadProfile(); runPolicyCheck();
+  </script>
+</body>
+</html>
